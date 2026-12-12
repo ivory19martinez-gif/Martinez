@@ -1,0 +1,390 @@
+/*
+ * Name    : IVORY MAE S. MARTINEZ
+ * Section : IT-112-BSIT-1A
+ * Project : #34 Blood Bank Inventory (Phase 1)
+ */
+
+#include <stdio.h>
+#include <string.h>
+#include <ctype.h>
+#include <stdlib.h>
+
+#define MAX 50             
+#define NAME_LEN 40        
+#define TYPE_LEN 4          
+#define NUM_TYPES 8        
+#define SHORTAGE_LIMIT 3    
+#define MAX_BAGS 100       
+#define LINE_LEN 100        
+#define SAMPLE_COUNT 6     
+
+const char VALID_TYPES[NUM_TYPES][TYPE_LEN] =
+    {"A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"};
+
+
+void readLine(char *buf, int size);
+int  readInt(const char *prompt, int min, int max);
+void toProperCase(char *s);
+void toLowerStr(char *dest, const char *src);
+int  isValidBloodType(const char *type);
+void readName(char *dest);
+void readBloodType(char *dest);
+void loadSamples(char names[][NAME_LEN], char types[][TYPE_LEN], int bags[], int *n);
+void addRecord(char names[][NAME_LEN], char types[][TYPE_LEN], int bags[], int *n);
+void displayRecords(char names[][NAME_LEN], char types[][TYPE_LEN], int bags[], int n);
+void updateRecord(char names[][NAME_LEN], char types[][TYPE_LEN], int bags[], int n);
+void deleteRecord(char names[][NAME_LEN], char types[][TYPE_LEN], int bags[], int *n);
+void searchRecords(char names[][NAME_LEN], char types[][TYPE_LEN], int bags[], int n);
+void swapRecords(char names[][NAME_LEN], char types[][TYPE_LEN], int bags[], int i, int j);
+void sortRecords(char names[][NAME_LEN], char types[][TYPE_LEN], int bags[], int n);
+int  totalBagsOfType(char types[][TYPE_LEN], int bags[], int n, const char *type);
+void stockReport(char types[][TYPE_LEN], int bags[], int n);
+void shortageAlert(char types[][TYPE_LEN], int bags[], int n);
+
+
+void readLine(char *buf, int size)
+{
+    int len;
+    int c;
+
+    if (fgets(buf, size, stdin) == NULL) {
+        printf("\nInput ended. Goodbye!\n");
+        exit(0);
+    }
+    len = (int)strlen(buf);
+    if (len > 0 && buf[len - 1] == '\n') {
+        buf[len - 1] = '\0';
+    } else {
+        
+        while ((c = getchar()) != '\n' && c != EOF)
+            ;
+        printf("(Input too long; it was shortened.)\n");
+    }
+}
+
+
+int readInt(const char *prompt, int min, int max)
+{
+    char line[LINE_LEN];
+    char *end;
+    long value;
+
+    while (1) {
+        printf("%s", prompt);
+        readLine(line, sizeof(line));
+        value = strtol(line, &end, 10);
+        if (end != line && *end == '\0' && value >= min && value <= max)
+            return (int)value;
+        printf("Invalid input. Enter a number from %d to %d.\n", min, max);
+    }
+}
+
+
+void toProperCase(char *s)
+{
+    int i;
+    int startOfWord = 1;
+
+    for (i = 0; s[i] != '\0'; i++) {
+        if (isalpha((unsigned char)s[i])) {
+            s[i] = startOfWord ? (char)toupper((unsigned char)s[i])
+                               : (char)tolower((unsigned char)s[i]);
+            startOfWord = 0;
+        } else {
+            startOfWord = 1;
+        }
+    }
+}
+
+
+void toLowerStr(char *dest, const char *src)
+{
+    int i;
+
+    for (i = 0; src[i] != '\0'; i++)
+        dest[i] = (char)tolower((unsigned char)src[i]);
+    dest[i] = '\0';
+}
+
+
+int isValidBloodType(const char *type)
+{
+    int i;
+
+    for (i = 0; i < NUM_TYPES; i++)
+        if (strcmp(type, VALID_TYPES[i]) == 0)
+            return 1;
+    return 0;
+}
+
+
+void readName(char *dest)
+{
+    int i, hasLetter;
+
+    while (1) {
+        printf("Donor name: ");
+        readLine(dest, NAME_LEN);
+        hasLetter = 0;
+        for (i = 0; dest[i] != '\0'; i++)
+            if (isalpha((unsigned char)dest[i]))
+                hasLetter = 1;
+        if (hasLetter)
+            break;
+        printf("Name must contain at least one letter.\n");
+    }
+    toProperCase(dest);
+}
+
+
+void readBloodType(char *dest)
+{
+    char buf[LINE_LEN];
+    int i;
+
+    while (1) {
+        printf("Blood type (A+, A-, B+, B-, AB+, AB-, O+, O-): ");
+        readLine(buf, sizeof(buf));
+        for (i = 0; buf[i] != '\0'; i++)
+            buf[i] = (char)toupper((unsigned char)buf[i]);
+        if (isValidBloodType(buf)) {
+            strcpy(dest, buf);
+            return;
+        }
+        printf("Invalid blood type.\n");
+    }
+}
+
+
+void loadSamples(char names[][NAME_LEN], char types[][TYPE_LEN], int bags[], int *n)
+{
+    const char *sampleNames[] = {"Angel May Agbo", "Chentia Abangco", "Jam Aca",
+                                 "Janina Olario", "Jasmin Pelino", "Lizette Judaval"};
+    const char *sampleTypes[] = {"O+", "A+", "B+", "AB+", "O-", "A-"};
+    int sampleBags[] = {4, 3, 2, 3, 1, 2};
+    int i;
+
+    for (i = 0; i < SAMPLE_COUNT; i++) {
+        strcpy(names[i], sampleNames[i]);
+        strcpy(types[i], sampleTypes[i]);
+        bags[i] = sampleBags[i];
+    }
+    *n = SAMPLE_COUNT;
+}
+
+
+void addRecord(char names[][NAME_LEN], char types[][TYPE_LEN], int bags[], int *n)
+{
+    if (*n >= MAX) {
+        printf("The list is full (%d records). Cannot add.\n", MAX);
+        return;
+    }
+    readName(names[*n]);
+    readBloodType(types[*n]);
+    bags[*n] = readInt("Number of bags: ", 1, MAX_BAGS);
+    (*n)++;
+    printf("Record added.\n");
+    shortageAlert(types, bags, *n);
+}
+
+
+void displayRecords(char names[][NAME_LEN], char types[][TYPE_LEN], int bags[], int n)
+{
+    int i;
+
+    if (n == 0) {
+        printf("No records.\n");
+        return;
+    }
+    printf("\n%-4s %-*s %-6s %s\n", "No.", NAME_LEN - 1, "Donor Name", "Type", "Bags");
+    for (i = 0; i < n; i++)
+        printf("%-4d %-*s %-6s %d\n", i + 1, NAME_LEN - 1, names[i], types[i], bags[i]);
+}
+
+
+void updateRecord(char names[][NAME_LEN], char types[][TYPE_LEN], int bags[], int n)
+{
+    int pos, field;
+
+    if (n == 0) {
+        printf("No records to update.\n");
+        return;
+    }
+    displayRecords(names, types, bags, n);
+    pos = readInt("Record number to update: ", 1, n) - 1;
+    printf("1. Donor name\n2. Blood type\n3. Bags\n");
+    field = readInt("Field to update: ", 1, 3);
+
+    if (field == 1)
+        readName(names[pos]);
+    else if (field == 2)
+        readBloodType(types[pos]);
+    else
+        bags[pos] = readInt("New number of bags (0 if all used): ", 0, MAX_BAGS);
+
+    printf("Record updated.\n");
+    shortageAlert(types, bags, n);
+}
+
+
+void deleteRecord(char names[][NAME_LEN], char types[][TYPE_LEN], int bags[], int *n)
+{
+    int pos, i;
+
+    if (*n == 0) {
+        printf("No records to delete.\n");
+        return;
+    }
+    displayRecords(names, types, bags, *n);
+    pos = readInt("Record number to delete: ", 1, *n) - 1;
+    for (i = pos; i < *n - 1; i++) {
+        strcpy(names[i], names[i + 1]);
+        strcpy(types[i], types[i + 1]);
+        bags[i] = bags[i + 1];
+    }
+    (*n)--;
+    printf("Record deleted.\n");
+    shortageAlert(types, bags, *n);
+}
+
+
+void searchRecords(char names[][NAME_LEN], char types[][TYPE_LEN], int bags[], int n)
+{
+    char key[LINE_LEN], keyLower[LINE_LEN];
+    char nameLower[NAME_LEN], typeLower[TYPE_LEN];
+    int field, i, found = 0;
+
+    if (n == 0) {
+        printf("No records to search.\n");
+        return;
+    }
+    printf("Search by: 1. Donor name  2. Blood type\n");
+    field = readInt("Choice: ", 1, 2);
+    printf("Search text: ");
+    readLine(key, sizeof(key));
+    toLowerStr(keyLower, key);
+
+    for (i = 0; i < n; i++) {
+        if (field == 1) {
+            toLowerStr(nameLower, names[i]);
+            if (strstr(nameLower, keyLower) == NULL)
+                continue;
+        } else {
+            toLowerStr(typeLower, types[i]);
+            if (strstr(typeLower, keyLower) == NULL)
+                continue;
+        }
+        if (!found)
+            printf("\n%-4s %-*s %-6s %s\n", "No.", NAME_LEN - 1, "Donor Name", "Type", "Bags");
+        printf("%-4d %-*s %-6s %d\n", i + 1, NAME_LEN - 1, names[i], types[i], bags[i]);
+        found++;
+    }
+    if (!found)
+        printf("No matching records.\n");
+}
+
+
+void swapRecords(char names[][NAME_LEN], char types[][TYPE_LEN], int bags[], int i, int j)
+{
+    char tmpName[NAME_LEN], tmpType[TYPE_LEN];
+    int tmpBags;
+
+    strcpy(tmpName, names[i]);  strcpy(names[i], names[j]);  strcpy(names[j], tmpName);
+    strcpy(tmpType, types[i]);  strcpy(types[i], types[j]);  strcpy(types[j], tmpType);
+    tmpBags = bags[i];          bags[i] = bags[j];           bags[j] = tmpBags;
+}
+
+
+void sortRecords(char names[][NAME_LEN], char types[][TYPE_LEN], int bags[], int n)
+{
+    int i, j, outOfOrder;
+    char a[NAME_LEN], b[NAME_LEN];
+
+    if (n < 2) {
+        printf("Need at least 2 records to sort.\n");
+        return;
+    }
+    for (i = 0; i < n - 1; i++) {
+        for (j = 0; j < n - 1 - i; j++) {
+            toLowerStr(a, names[j]);
+            toLowerStr(b, names[j + 1]);
+            outOfOrder = strcmp(a, b) > 0;
+            if (outOfOrder)
+                swapRecords(names, types, bags, j, j + 1);
+        }
+    }
+    printf("Sorted.\n");
+    displayRecords(names, types, bags, n);
+}
+
+
+int totalBagsOfType(char types[][TYPE_LEN], int bags[], int n, const char *type)
+{
+    int i, total = 0;
+
+    for (i = 0; i < n; i++)
+        if (strcmp(types[i], type) == 0)
+            total += bags[i];
+    return total;
+}
+
+
+void stockReport(char types[][TYPE_LEN], int bags[], int n)
+{
+    int i, total;
+
+    printf("\n%-12s %-6s %s\n", "Blood Type", "Bags", "Status");
+    for (i = 0; i < NUM_TYPES; i++) {
+        total = totalBagsOfType(types, bags, n, VALID_TYPES[i]);
+        printf("%-12s %-6d %s\n", VALID_TYPES[i], total,
+               total < SHORTAGE_LIMIT ? "*** SHORTAGE ***" : "OK");
+    }
+}
+
+
+void shortageAlert(char types[][TYPE_LEN], int bags[], int n)
+{
+    int i, total;
+
+    for (i = 0; i < NUM_TYPES; i++) {
+        total = totalBagsOfType(types, bags, n, VALID_TYPES[i]);
+        if (total < SHORTAGE_LIMIT)
+            printf("ALERT: %s is low (%d bag%s, minimum is %d).\n",
+                   VALID_TYPES[i], total, total == 1 ? "" : "s", SHORTAGE_LIMIT);
+    }
+}
+
+int main(void)
+{
+    char names[MAX][NAME_LEN];   
+    char types[MAX][TYPE_LEN];  
+    int bags[MAX];              
+    int n = 0;                   
+    int choice;
+    char line[LINE_LEN];
+
+    loadSamples(names, types, bags, &n);
+
+    do {
+        printf("\n===== BLOOD BANK INVENTORY =====\n");
+        printf("1. Add record\n2. Display all\n3. Update record\n4. Delete record\n");
+        printf("5. Search\n6. Sort (A-Z)\n7. Stock report (shortage check)\n0. Exit\n");
+        printf("Choice: ");
+        readLine(line, sizeof(line));
+        choice = (strlen(line) == 1 && isdigit((unsigned char)line[0])) ? line[0] - '0' : -1;
+
+        switch (choice) {
+            case 1: addRecord(names, types, bags, &n);        break;
+            case 2: displayRecords(names, types, bags, n);    break;
+            case 3: updateRecord(names, types, bags, n);      break;
+            case 4: deleteRecord(names, types, bags, &n);     break;
+            case 5: searchRecords(names, types, bags, n);     break;
+            case 6: sortRecords(names, types, bags, n);       break;
+            case 7: stockReport(types, bags, n);              break;
+            case 0: printf("Goodbye!\n");                     break;
+            default: printf("Invalid choice. Please enter 0-7.\n");
+        }
+    } while (choice != 0);
+
+    return 0;
+}
